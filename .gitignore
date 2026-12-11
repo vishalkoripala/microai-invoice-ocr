@@ -18,11 +18,8 @@ htmlcov/
 .env.*
 
 # Runtime storage & generated artifacts
-storage/*.db
-storage/*.sqlite*
-storage/uploads/*
-storage/ocr_debug/*
-storage/logs/*
+storage/*
+!storage/.gitkeep
 
 # IDE / tool runtime files
 .github/modernize/.runtime/
