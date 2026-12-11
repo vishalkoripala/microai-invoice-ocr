@@ -1,0 +1,28 @@
+services:
+  microai-ocr:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: microai-enterprise-ocr
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      MICROAI_ENV: production
+      MICROAI_HOST: 0.0.0.0
+      MICROAI_PORT: 8000
+      MICROAI_WORKERS: 2
+      MICROAI_SECRET_KEY: ${MICROAI_SECRET_KEY:-}
+      MICROAI_REFRESH_SECRET_KEY: ${MICROAI_REFRESH_SECRET_KEY:-}
+      MICROAI_ADMIN_USER: ${MICROAI_ADMIN_USER:-admin}
+      MICROAI_ADMIN_EMAIL: ${MICROAI_ADMIN_EMAIL:-admin@microai.hub}
+      MICROAI_ADMIN_PASSWORD: ${MICROAI_ADMIN_PASSWORD:-Admin@MicroAI2026}
+      MICROAI_CORS_ORIGINS: ${MICROAI_CORS_ORIGINS:-*}
+    volumes:
+      - ./storage:/app/storage
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s

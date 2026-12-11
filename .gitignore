@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+
+# Virtual environments & test caches
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment & secrets
+.env
+.env.*
+
+# Runtime storage & generated artifacts
+storage/*.db
+storage/*.sqlite*
+storage/uploads/*
+storage/ocr_debug/*
+storage/logs/*
+
+# IDE / tool runtime files
+.github/modernize/.runtime/
+.vscode/
+.idea/
+*.log

@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MicroAI Enterprise Hub - Document AI & Invoice OCR Platform</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+
+  <!-- App Header -->
+  <header class="app-header">
+    <div class="brand-section">
+      <div class="brand-badge-box">AI</div>
+      <div>
+        <div class="brand-title">
+          MicroAI Hub <span class="brand-badge">Enterprise</span>
+        </div>
+        <div class="ecosystem-sub">MSME360 Platform | Document AI, Vendor Intelligence &amp; ERP Integration</div>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="header-nav">
+      <button class="nav-tab-btn active" data-tab="upload-tab" id="nav-tab-upload">Ingestion</button>
+      <button class="nav-tab-btn" data-tab="review-tab" id="nav-tab-review">Review Workspace</button>
+      <button class="nav-tab-btn" data-tab="history-tab" id="nav-tab-history">Document History</button>
+      <button class="nav-tab-btn" data-tab="vendors-tab" id="nav-tab-vendors" style="display: none;">Vendors</button>
+      <button class="nav-tab-btn" data-tab="analytics-tab" id="nav-tab-analytics" style="display: none;">Analytics</button>
+      <button class="nav-tab-btn" data-tab="integrations-tab" id="nav-tab-integrations" style="display: none;">Integrations</button>
+      <button class="nav-tab-btn" data-tab="admin-tab" id="nav-tab-admin" style="display: none;">Admin &amp; Security</button>
+    </nav>
+
+    <!-- Header Right: Health + Metrics + User Profile -->
+    <div style="display: flex; align-items: center; gap: 0.85rem;">
+      <div class="health-pill" id="header-health-pill" title="Live Service Health">
+        <span class="health-dot"></span>
+        <span id="header-health-text">Healthy</span>
+      </div>
+
+      <div class="header-metrics">
+        <div class="metric-pill" title="Total Invoices Ingested">
+          <span>Total:</span> <strong id="metric-total">0</strong>
+        </div>
+        <div class="metric-pill" title="Invoices Requiring Manual Review">
+          <span>Review:</span> <strong id="metric-review" style="color: var(--accent-amber);">0</strong>
+        </div>
+        <div class="metric-pill" title="Verified Invoices">
+          <span>Verified:</span> <strong id="metric-verified" style="color: var(--accent-cyan);">0</strong>
+        </div>
+        <div class="metric-pill" title="Approved Invoices">
+          <span>Approved:</span> <strong id="metric-approved" style="color: var(--accent-emerald);">0</strong>
+        </div>
+      </div>
+
+      <!-- User Profile Trigger Button -->
+      <button class="header-user-btn" id="btn-header-profile" title="View Profile & Access Privileges" type="button">
+        <div class="header-user-avatar" id="header-user-avatar">AD</div>
+        <div class="header-user-info">
+          <span class="header-username" id="header-username">admin</span>
+          <span class="header-role-label" id="header-role-badge">ADMIN</span>
+        </div>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="main-wrapper">
+
+    <!-- ================= TAB 1: UPLOAD & BATCH INGESTION ================= -->
+    <section id="upload-tab" class="tab-pane active">
+      <div class="upload-container">
+
+        <div class="hero-header">
+          <h1 class="hero-title">Invoice OCR &amp; Document AI Ingestion</h1>
+          <p class="hero-desc">
+            Ingest single invoices for immediate side-by-side review, or drop up to 20 invoices together for automated batch extraction and vendor synchronization.
+          </p>
+        </div>
+
+        <!-- Read-only notification for Viewer accounts -->
+        <div class="readonly-banner" id="upload-viewer-notice">
+          <span><strong>Viewer Access:</strong> Your account has read-only privileges. Document ingestion requires Reviewer privileges or higher.</span>
+          <span style="font-size: 0.75rem; opacity: 0.8;">Contact Administrator for elevated access</span>
+        </div>
+
+        <!-- Drag and Drop Box (Single + Multi-File Batch) -->
+        <div class="dropzone-box" id="dropzone">
+          <input type="file" id="file-input" style="display: none;" accept=".pdf,.png,.jpg,.jpeg" multiple>
+          <h3 class="dropzone-title">Upload Single Invoice or Multi-Document Batch</h3>
+          <p class="dropzone-sub">Drag and drop 1 to 20 files here, or click to select from your workstation</p>
+          <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+            <button class="upload-btn" type="button" id="btn-select-file">Select Files</button>
+          </div>
+
+          <div class="file-specs">
+            <span>Supported: PDF, PNG, JPG, JPEG</span>
+            <span>Max File Size: 25 MB</span>
+            <span>Batch Limit: 20 Documents</span>
+            <span>Engine: Tesseract OCR + PDF Parser</span>
+          </div>
+        </div>
+
+        <!-- Batch Results Summary Card -->
+        <div class="batch-summary-card" id="batch-summary-card">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
+            <div>
+              <h4 style="font-size: 1rem; font-weight: 700; color: var(--text-main);">Batch Ingestion Completed</h4>
+              <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.2rem;" id="batch-summary-meta">Processed documents summary</p>
+            </div>
+            <button type="button" class="btn-secondary" onclick="switchTab('history-tab')">View All in History</button>
+          </div>
+          <div class="batch-doc-chips" id="batch-doc-chips"></div>
+        </div>
+
+        <!-- Collapsible Reference Document Templates -->
+        <div class="samples-section">
+          <div class="templates-collapse-header" id="templates-toggle-header" onclick="toggleReferenceTemplates()">
+            <div>
+              <h3 class="section-title" style="margin: 0; font-size: 0.95rem;">Reference Invoice Templates</h3>
+              <span style="font-size: 0.78rem; color: var(--text-dim);">Curated multi-format invoices for pipeline verification and QA checks</span>
+            </div>
+            <span class="accordion-arrow" id="templates-toggle-label">Show</span>
+          </div>
+          <div class="templates-body" id="templates-body">
+            <div class="sample-grid" id="sample-grid">
+              <!-- Dynamically populated from /api/sample-documents -->
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: SIDE-BY-SIDE REVIEW WORKSPACE ================= -->
+    <section id="review-tab" class="tab-pane">
+      <div class="review-workspace">
+
+        <!-- Left Pane: Document Viewer -->
+        <div class="viewer-pane">
+          <div class="viewer-toolbar">
+            <div class="viewer-title-group">
+              <span class="viewer-filename" id="viewer-filename">No document loaded</span>
+              <span class="doc-badge badge-review" id="viewer-status-badge">NOT LOADED</span>
+            </div>
+            <div class="viewer-zoom-controls">
+              <button class="zoom-btn" onclick="adjustZoom(-0.15)" title="Zoom Out">-</button>
+              <span class="zoom-level-text" id="zoom-indicator">100%</span>
+              <button class="zoom-btn" onclick="adjustZoom(0.15)" title="Zoom In">+</button>
+              <button class="zoom-btn" onclick="resetZoom()" title="Reset Zoom">Fit</button>
+            </div>
+          </div>
+          <div class="viewer-body" id="viewer-body">
+            <div class="viewer-empty">
+              <p style="font-size: 0.95rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.35rem;">
+                No Document Selected
+              </p>
+              <p style="font-size: 0.82rem; color: var(--text-dim);">
+                Upload a document or select one from Document History to inspect.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Pane: Extracted Data Review & Corrections -->
+        <div class="editor-pane">
+
+          <div class="editor-header">
+            <div>
+              <div class="editor-title">Structured Invoice Data</div>
+              <div class="editor-sub" id="editor-sub-text">Inspect, correct, and verify OCR extractions</div>
+            </div>
+            <div class="editor-meta">
+              <span class="confidence-badge" id="confidence-badge">Confidence: --%</span>
+              <span class="doc-badge badge-review" id="review-badge-status">NEEDS_REVIEW</span>
+            </div>
+          </div>
+
+          <!-- Read-only notification banner if viewer -->
+          <div class="readonly-banner" id="workspace-readonly-banner" style="margin: 0.75rem 1.25rem 0;">
+            <span><strong>Read-Only Mode:</strong> Viewer role can inspect extractions and raw text, but editing and approvals are disabled.</span>
+          </div>
+
+          <div class="editor-content-scroll" id="editor-content">
+
+            <!-- Automated Validation Flags -->
+            <div class="validation-flags-box" id="validation-flags-box"></div>
+
+            <!-- Section 1: Header & Supplier Information -->
+            <div class="accordion-box open">
+              <div class="accordion-header">
+                <span>1. Invoice &amp; Supplier Information</span>
+                <span class="accordion-arrow">Hide</span>
+              </div>
+              <div class="accordion-content">
+                <div class="form-grid">
+                  <div class="form-group span-2">
+                    <label class="form-label" for="field-vendor-name">Vendor / Supplier Name</label>
+                    <input type="text" class="form-input" id="field-vendor-name" placeholder="Extracted vendor name">
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="field-invoice-number">Invoice Number</label>
+                    <input type="text" class="form-input" id="field-invoice-number" placeholder="INV-XXXX">
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="field-gst-number">GST / Tax Registration ID</label>
+                    <input type="text" class="form-input" id="field-gst-number" placeholder="e.g. 36AABCT1332M1ZQ">
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="field-invoice-date">Invoice Date</label>
+                    <input type="text" class="form-input" id="field-invoice-date" placeholder="YYYY-MM-DD">
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="field-due-date">Payment Due Date</label>
+                    <input type="text" class="form-input" id="field-due-date" placeholder="YYYY-MM-DD">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 2: Line Items Table -->
+            <div class="accordion-box open">
+              <div class="accordion-header">
+                <span>2. Itemized Line Items</span>
+                <span class="accordion-arrow">Hide</span>
+              </div>
+              <div class="accordion-content">
+                <div style="overflow-x: auto;">
+                  <table class="line-items-table">
+                    <thead>
+                      <tr>
+                        <th style="width: 44%;">Item Description</th>
+                        <th style="width: 14%;">Qty</th>
+                        <th style="width: 18%;">Unit Price</th>
+                        <th style="width: 14%;">Tax %</th>
+                        <th style="width: 18%;">Line Total</th>
+                        <th style="width: 6%;">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody id="line-items-tbody"></tbody>
+                  </table>
+                </div>
+                <div style="margin-top: 0.75rem;">
+                  <button type="button" class="btn-secondary" id="btn-add-line-item" onclick="addLineItemRow()" style="padding: 0.35rem 0.75rem; font-size: 0.78rem;">
+                    + Add Line Item
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 3: Financial Summary & Totals -->
+            <div class="accordion-box open">
+              <div class="accordion-header">
+                <span>3. Financial Totals &amp; Taxes</span>
+                <span class="accordion-arrow">Hide</span>
+              </div>
+              <div class="accordion-content">
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label class="form-label" for="field-subtotal">Subtotal</label>
+                    <input type="number" step="0.01" class="form-input" id="field-subtotal" placeholder="0.00" oninput="recalcTotals()">
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="field-tax-amount">Total Tax / GST</label>
+                    <input type="number" step="0.01" class="form-input" id="field-tax-amount" placeholder="0.00" oninput="recalcTotals()">
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="field-discount">Discount / Deductions</label>
+                    <input type="number" step="0.01" class="form-input" id="field-discount" placeholder="0.00" oninput="recalcTotals()">
+                  </div>
+
+                  <div class="form-group">
+                    <label class="form-label" for="field-currency">Currency Code</label>
+                    <input type="text" class="form-input" id="field-currency" placeholder="INR, USD, EUR">
+                  </div>
+
+                  <div class="form-group span-2">
+                    <label class="form-label" for="field-total-amount">Final Grand Total</label>
+                    <input type="number" step="0.01" class="form-input" id="field-total-amount" placeholder="0.00" style="font-weight: 700; font-size: 1.05rem; color: var(--accent-cyan);">
+                  </div>
+
+                  <div class="form-group span-2">
+                    <label class="form-label" for="field-review-notes">Validation &amp; Audit Notes</label>
+                    <input type="text" class="form-input" id="field-review-notes" placeholder="Review remarks, compliance flags, or purchase order notes">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 4: Raw OCR Text Extraction -->
+            <div class="accordion-box">
+              <div class="accordion-header">
+                <span>4. Raw OCR Extracted Text</span>
+                <span class="accordion-arrow">Show</span>
+              </div>
+              <div class="accordion-content">
+                <textarea id="raw-ocr-text" class="raw-ocr-textarea" readonly></textarea>
+              </div>
+            </div>
+
+            <!-- Section 5: Audit Trail Timeline -->
+            <div class="accordion-box">
+              <div class="accordion-header">
+                <span>5. Document Audit Log &amp; Lineage</span>
+                <span class="accordion-arrow">Show</span>
+              </div>
+              <div class="accordion-content">
+                <div class="audit-timeline" id="audit-list"></div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Sticky Action Bar -->
+          <div class="editor-action-bar">
+            <div class="action-btn-group">
+              <button class="btn-secondary" id="btn-save-draft" onclick="submitReview('DRAFT')">
+                Save Draft
+              </button>
+              <button class="btn-reject" id="btn-reject" onclick="submitReview('REJECTED')">
+                Reject
+              </button>
+              <button class="btn-approve" id="btn-approve" onclick="submitReview('APPROVED')">
+                Approve Invoice
+              </button>
+            </div>
+            <div class="action-btn-group">
+              <button class="btn-secondary" id="btn-export-json" onclick="downloadExport('json')">
+                Export JSON
+              </button>
+              <button class="btn-secondary" id="btn-export-csv" onclick="downloadExport('csv')">
+                Export CSV
+              </button>
+              <button class="btn-deactivate" id="btn-delete-doc" onclick="handleDeleteDocument(state.currentDocId)" style="display: none;">
+                Delete Document
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: DOCUMENT LOG & HISTORY ================= -->
+    <section id="history-tab" class="tab-pane">
+      <div class="history-container">
+
+        <div class="history-toolbar">
+          <div>
+            <h2 style="font-size: 1.3rem; font-weight: 700;">Processed Documents Log</h2>
+            <p style="color: var(--text-muted); font-size: 0.85rem;">Audit record of ingested invoices (scoped by RBAC privileges)</p>
+          </div>
+
+          <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+            <input type="text" class="search-input" id="history-search" placeholder="Search by vendor, invoice number..." oninput="filterHistoryTable()">
+
+            <div class="filter-btn-group">
+              <button class="filter-btn active" onclick="setHistoryFilter('ALL', this)">All</button>
+              <button class="filter-btn" onclick="setHistoryFilter('NEEDS_REVIEW', this)">Needs Review</button>
+              <button class="filter-btn" onclick="setHistoryFilter('VERIFIED', this)">Verified</button>
+              <button class="filter-btn" onclick="setHistoryFilter('APPROVED', this)">Approved</button>
+              <button class="filter-btn" onclick="setHistoryFilter('REJECTED', this)">Rejected</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bulk Action Toolbar -->
+        <div class="bulk-action-bar" id="bulk-action-bar">
+          <div style="font-size: 0.85rem; font-weight: 600; color: #e0e7ff;">
+            <span id="bulk-selected-count">0</span> invoice(s) selected
+          </div>
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <button type="button" class="btn-approve" id="btn-bulk-approve" onclick="handleBulkApprove()" style="padding: 0.35rem 0.8rem; font-size: 0.78rem;">
+              Bulk Approve
+            </button>
+            <button type="button" class="btn-secondary" id="btn-bulk-export-csv" onclick="handleBulkExport('csv')" style="padding: 0.35rem 0.8rem; font-size: 0.78rem;">
+              Export Selected CSV
+            </button>
+            <button type="button" class="btn-secondary" id="btn-bulk-export-json" onclick="handleBulkExport('json')" style="padding: 0.35rem 0.8rem; font-size: 0.78rem;">
+              Export Selected JSON
+            </button>
+            <button type="button" class="btn-secondary" onclick="clearHistorySelection()" style="padding: 0.35rem 0.8rem; font-size: 0.78rem;">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <div class="glass-card" style="overflow-x: auto;">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th style="width: 36px; text-align: center;">
+                  <input type="checkbox" class="table-checkbox" id="history-select-all" onchange="toggleSelectAllHistory(this.checked)" title="Select all visible invoices">
+                </th>
+                <th>Vendor / Supplier</th>
+                <th>Invoice Number</th>
+                <th>Date</th>
+                <th>Total Amount</th>
+                <th>Confidence</th>
+                <th>Status</th>
+                <th>Source File</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: VENDOR MASTER DIRECTORY ================= -->
+    <section id="vendors-tab" class="tab-pane">
+      <div class="enterprise-container">
+        <div class="enterprise-section-header">
+          <div>
+            <h2 style="font-size: 1.35rem; font-weight: 800;">Vendor Master Intelligence Directory</h2>
+            <p style="color: var(--text-muted); font-size: 0.85rem;">Automatically aggregated supplier ledger, GSTIN profiles, and cumulative spend</p>
+          </div>
+          <div style="display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+            <input type="text" class="search-input" id="vendor-search" placeholder="Search vendor or GSTIN..." oninput="renderVendorsTable()">
+            <button type="button" class="btn-secondary" id="btn-sync-vendors" onclick="syncVendorsCatalog()" style="display: none;">
+              Reconcile Vendors
+            </button>
+          </div>
+        </div>
+
+        <div class="glass-card" style="overflow-x: auto;">
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>Vendor Name</th>
+                <th>GST / Tax ID</th>
+                <th>Total Invoices</th>
+                <th>Total Spend</th>
+                <th>Contact Email</th>
+                <th>Phone</th>
+                <th style="text-align: right;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="vendors-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 5: EXECUTIVE FINANCIAL ANALYTICS ================= -->
+    <section id="analytics-tab" class="tab-pane">
+      <div class="enterprise-container">
+        <div class="enterprise-section-header">
+          <div>
+            <h2 style="font-size: 1.35rem; font-weight: 800;">Executive Financial Analytics</h2>
+            <p style="color: var(--text-muted); font-size: 0.85rem;">Real-time spend aggregation, tax exposure, confidence metrics, and supplier concentration</p>
+          </div>
+          <button type="button" class="btn-secondary" onclick="loadAnalyticsDashboard()">Refresh Analytics</button>
+        </div>
+
+        <!-- 4 KPI Cards -->
+        <div class="admin-grid-4">
+          <div class="admin-stat-card">
+            <div class="stat-number" id="analytics-total-spend" style="color: var(--accent-emerald);">0.00</div>
+            <div class="stat-label">Cumulative Spend</div>
+            <div class="stat-sub" id="analytics-total-invoices">0 Processed Invoices</div>
+          </div>
+          <div class="admin-stat-card">
+            <div class="stat-number" id="analytics-total-tax" style="color: var(--accent-cyan);">0.00</div>
+            <div class="stat-label">Total Tax / GST</div>
+            <div class="stat-sub">Extracted Tax Liability</div>
+          </div>
+          <div class="admin-stat-card">
+            <div class="stat-number" id="analytics-total-discount" style="color: var(--accent-amber);">0.00</div>
+            <div class="stat-label">Discounts Captured</div>
+            <div class="stat-sub">Across Verified Bills</div>
+          </div>
+          <div class="admin-stat-card">
+            <div class="stat-number" id="analytics-avg-confidence" style="color: var(--accent-primary);">0%</div>
+            <div class="stat-label">Mean OCR Confidence</div>
+            <div class="stat-sub">Pipeline Extraction Accuracy</div>
+          </div>
+        </div>
+
+        <div class="enterprise-grid-2">
+          <div class="enterprise-panel">
+            <div class="enterprise-panel-title">Review Workflow Distribution</div>
+            <div class="enterprise-panel-sub">Breakdown of invoices by verification lifecycle state</div>
+            <div id="analytics-status-bars"></div>
+          </div>
+
+          <div class="enterprise-panel">
+            <div class="enterprise-panel-title">Monthly Spend Trend</div>
+            <div class="enterprise-panel-sub">Invoiced spend aggregated by invoice month</div>
+            <div id="analytics-monthly-bars"></div>
+          </div>
+        </div>
+
+        <div class="enterprise-grid-2">
+          <div class="enterprise-panel">
+            <div class="enterprise-panel-title">Top Suppliers by Spend</div>
+            <div class="enterprise-panel-sub">Highest-volume vendors across ingested documents</div>
+            <div id="analytics-top-vendors"></div>
+          </div>
+
+          <div class="enterprise-panel">
+            <div class="enterprise-panel-title">Currency Exposure</div>
+            <div class="enterprise-panel-sub">Multi-currency breakdown of processed invoices</div>
+            <div id="analytics-currencies"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 6: INTEGRATIONS, API KEYS & WEBHOOKS ================= -->
+    <section id="integrations-tab" class="tab-pane">
+      <div class="enterprise-container">
+        <div class="enterprise-section-header">
+          <div>
+            <h2 style="font-size: 1.35rem; font-weight: 800;">ERP Integrations, API Keys &amp; Webhooks</h2>
+            <p style="color: var(--text-muted); font-size: 0.85rem;">Connect SAP, Zoho Books, Tally, QuickBooks, or custom automation pipelines with HMAC-signed webhooks</p>
+          </div>
+          <button type="button" class="btn-secondary" onclick="loadIntegrationsTab()">Refresh</button>
+        </div>
+
+        <div class="enterprise-grid-2">
+          <!-- API Keys Panel -->
+          <div class="enterprise-panel">
+            <div class="enterprise-panel-title">Enterprise API Keys</div>
+            <div class="enterprise-panel-sub">Authenticate headless server-to-server ingestion via <code>X-API-Key</code></div>
+
+            <form class="inline-form-row" onsubmit="handleCreateApiKey(event)">
+              <div class="form-group">
+                <label class="form-label" for="apikey-name">Key Label</label>
+                <input type="text" class="form-input" id="apikey-name" placeholder="e.g. Zoho-ERP-Sync" required minlength="2">
+              </div>
+              <div class="form-group" style="max-width: 130px;">
+                <label class="form-label" for="apikey-expiry">Expiry (Days)</label>
+                <input type="number" class="form-input" id="apikey-expiry" value="365" min="1" max="3650" required>
+              </div>
+              <button type="submit" class="upload-btn" style="padding: 0.55rem 1rem; font-size: 0.8rem;">Generate Key</button>
+            </form>
+
+            <div class="secret-reveal-box" id="apikey-reveal-box">
+              <div style="font-size: 0.78rem; font-weight: 700; color: #34d399;">New API Key Created — Copy Now (Shown Once)</div>
+              <div class="secret-code-row">
+                <span id="apikey-reveal-value"></span>
+                <button type="button" class="btn-secondary" onclick="copyTextFromId('apikey-reveal-value')" style="padding: 0.25rem 0.55rem; font-size: 0.72rem;">Copy</button>
+              </div>
+            </div>
+
+            <div style="overflow-x: auto; margin-top: 1rem;">
+              <table class="history-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Prefix</th>
+                    <th>Status</th>
+                    <th>Last Used</th>
+                    <th style="text-align: right;">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="apikeys-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Webhooks Panel -->
+          <div class="enterprise-panel">
+            <div class="enterprise-panel-title">Event Webhooks (HMAC-SHA256)</div>
+            <div class="enterprise-panel-sub">Receive real-time signed HTTP callbacks on invoice lifecycle transitions</div>
+
+            <form onsubmit="handleCreateWebhook(event)">
+              <div class="form-group">
+                <label class="form-label" for="webhook-url">Target Endpoint URL</label>
+                <input type="url" class="form-input" id="webhook-url" placeholder="https://erp.example.com/webhooks/microai" required>
+              </div>
+              <div class="event-checkbox-group">
+                <label class="event-checkbox-label"><input type="checkbox" class="wh-event-cb" value="invoice.processed" checked> invoice.processed</label>
+                <label class="event-checkbox-label"><input type="checkbox" class="wh-event-cb" value="invoice.approved" checked> invoice.approved</label>
+                <label class="event-checkbox-label"><input type="checkbox" class="wh-event-cb" value="invoice.rejected"> invoice.rejected</label>
+                <label class="event-checkbox-label"><input type="checkbox" class="wh-event-cb" value="invoice.deleted"> invoice.deleted</label>
+              </div>
+              <button type="submit" class="upload-btn" style="padding: 0.55rem 1rem; font-size: 0.8rem;">Register Webhook</button>
+            </form>
+
+            <div class="secret-reveal-box" id="webhook-reveal-box">
+              <div style="font-size: 0.78rem; font-weight: 700; color: #34d399;">Webhook Signing Secret (Verify via <code>X-MicroAI-Signature</code>)</div>
+              <div class="secret-code-row">
+                <span id="webhook-reveal-secret"></span>
+                <button type="button" class="btn-secondary" onclick="copyTextFromId('webhook-reveal-secret')" style="padding: 0.25rem 0.55rem; font-size: 0.72rem;">Copy</button>
+              </div>
+            </div>
+
+            <div style="overflow-x: auto; margin-top: 1rem;">
+              <table class="history-table">
+                <thead>
+                  <tr>
+                    <th>Endpoint</th>
+                    <th>Subscribed Events</th>
+                    <th style="text-align: right;">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="webhooks-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Headless ERP API Reference -->
+        <div class="enterprise-panel">
+          <div class="enterprise-panel-title">Headless Server-to-Server Ingestion API</div>
+          <div class="enterprise-panel-sub">Submit invoices programmatically from ERP pipelines without interactive login</div>
+          <div class="code-snippet-box" id="erp-curl-example">curl -X POST http://127.0.0.1:8000/api/enterprise/v1/ingest \
+  -H "X-API-Key: mki_your_generated_api_key" \
+  -F "file=@/path/to/invoice.pdf" \
+  -F "auto_approve=false"</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 7: ADMIN & SECURITY DASHBOARD ================= -->
+    <section id="admin-tab" class="tab-pane">
+      <div class="admin-container">
+
+        <div style="margin-bottom: 2rem;">
+          <h2 style="font-size: 1.4rem; font-weight: 800; margin-bottom: 0.35rem;">System Administration &amp; Security Control</h2>
+          <p style="color: var(--text-muted); font-size: 0.85rem;">Manage user accounts, enforce Role-Based Access Control (RBAC), inspect runtime diagnostics, and review immutable audit trails</p>
+        </div>
+
+        <!-- 4-Grid KPI Counters -->
+        <div class="admin-grid-4">
+          <div class="admin-stat-card">
+            <div class="stat-number" id="stat-total-users" style="color: var(--accent-primary);">0</div>
+            <div class="stat-label">Total Provisioned Users</div>
+            <div class="stat-sub" id="stat-active-users">0 Active Accounts</div>
+          </div>
+          <div class="admin-stat-card">
+            <div class="stat-number" id="stat-total-docs" style="color: var(--accent-cyan);">0</div>
+            <div class="stat-label">Invoices Ingested</div>
+            <div class="stat-sub">Across All Workspaces</div>
+          </div>
+          <div class="admin-stat-card">
+            <div class="stat-number" id="stat-audit-count" style="color: var(--accent-amber);">0</div>
+            <div class="stat-label">Security Audit Records</div>
+            <div class="stat-sub">Immutable Traceability</div>
+          </div>
+          <div class="admin-stat-card">
+            <div class="stat-number" id="stat-service-uptime" style="color: var(--accent-emerald);">--</div>
+            <div class="stat-label">Service Readiness</div>
+            <div class="stat-sub" id="stat-service-checks">Checking subsystems...</div>
+          </div>
+        </div>
+
+        <!-- User Management Table -->
+        <div class="users-management-section">
+          <div class="users-table-header">
+            <div>
+              <h3>User Directory &amp; Role Assignments</h3>
+              <p style="font-size: 0.78rem; color: var(--text-dim); margin-top: 0.2rem;">Modify privileges dynamically or toggle account active state</p>
+            </div>
+            <button class="upload-btn" id="btn-open-create-user" onclick="openCreateUserModal()" style="padding: 0.45rem 0.9rem; font-size: 0.82rem;" type="button">
+              + Provision New User
+            </button>
+          </div>
+
+          <div class="glass-card" style="overflow-x: auto;">
+            <table class="users-table">
+              <thead>
+                <tr>
+                  <th>User Identity</th>
+                  <th>Email</th>
+                  <th>Role Assignment</th>
+                  <th>Status</th>
+                  <th>Last Login / Created</th>
+                  <th style="text-align: right;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="users-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- RBAC Privilege Matrix Reference -->
+        <div style="margin-bottom: 2.5rem;">
+          <div class="users-table-header">
+            <h3>Enterprise Role-Based Access Control (RBAC) Matrix</h3>
+          </div>
+          <div class="glass-card" style="padding: 1rem 1.5rem; overflow-x: auto;">
+            <table class="perm-matrix">
+              <thead>
+                <tr>
+                  <th>Operation / Privilege</th>
+                  <th style="text-align: center;">Viewer</th>
+                  <th style="text-align: center;">Reviewer</th>
+                  <th style="text-align: center;">Manager</th>
+                  <th style="text-align: center;">Admin</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Upload Single &amp; Batch Invoices</strong> (PDF, PNG, JPG)</td>
+                  <td style="text-align: center;" class="check-no">No</td>
+                  <td style="text-align: center;" class="check-yes">Yes</td>
+                  <td style="text-align: center;" class="check-yes">Yes</td>
+                  <td style="text-align: center;" class="check-yes">Yes</td>
+                </tr>
+                <tr>
+                  <td><strong>Side-by-Side Review, Inline Editing &amp; Bulk Approve</strong></td>
+                  <td style="text-align: center;" class="check-no">No</td>
+                  <td style="text-align: center;" class="check-yes">Yes</td>
+                  <td style="text-align: center;" class="check-yes">Yes</td>
+                  <td style="text-align: center;" class="check-yes">Yes</td>
+                </tr>
+                <tr>
+                  <td><strong>Export Structured Data</strong> (JSON / CSV / Bulk)</td>
+                  <td style="text-align: center;" class="check-no">No</td>
+                  <td style="text-align: center;" class="check-yes">Yes</td>
+                  <td style="text-align: center;" class="check-yes">Yes</td>
+                  <td style="text-align: center;" class="check-yes">Yes</td>
+                </tr>
+                <tr>
+                  <td><strong>Document Visibility Scope</strong></td>
+                  <td style="text-align: center; color: var(--accent-cyan); font-weight: 600;">Own Only</td>
+                  <td style="text-align: center; color: var(--accent-cyan); font-weight: 600;">Own Only</td>
+                  <td style="text-align: center; color: #a5b4fc; font-weight: 700;">All Org Docs</td>
+                  <td style="text-align: center; color: #a5b4fc; font-weight: 700;">All Org Docs</td>
+                </tr>
+                <tr>
+                  <td><strong>Vendor Directory Read / Contact Management</strong></td>
+                  <td style="text-align: center;" class="check-no">No</td>
+                  <td style="text-align: center; color: var(--accent-cyan); font-weight: 600;">Read Only</td>
+                  <td style="text-align: center;" class="check-yes">Full</td>
+                  <td style="text-align: center;" class="check-yes">Full</td>
+                </tr>
+                <tr>
+                  <td><strong>Financial Analytics, API Keys &amp; Webhooks</strong></td>
+                  <td style="text-align: center;" class="check-no">No</td>
+                  <td style="text-align: center;" class="check-no">No</td>
+                  <td style="text-align: center;" class="check-yes">Yes</td>
+                  <td style="text-align: center;" class="check-yes">Yes</td>
+                </tr>
+                <tr>
+                  <td><strong>Delete Document &amp; Purge Storage</strong></td>
+                  <td style="text-align: center;" class="check-no">No</td>
+                  <td style="text-align: center;" class="check-no">No</td>
+                  <td style="text-align: center;" class="check-yes">Yes</td>
+                  <td style="text-align: center;" class="check-yes">Yes</td>
+                </tr>
+                <tr>
+                  <td><strong>User Provisioning &amp; Role Re-assignment</strong></td>
+                  <td style="text-align: center;" class="check-no">No</td>
+                  <td style="text-align: center;" class="check-no">No</td>
+                  <td style="text-align: center;" class="check-no">No</td>
+                  <td style="text-align: center;" class="check-yes">Yes</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Live System Security & Audit Log -->
+        <div>
+          <div class="users-table-header">
+            <div>
+              <h3>System Security &amp; Audit Logs</h3>
+              <p style="font-size: 0.78rem; color: var(--text-dim); margin-top: 0.2rem;">Immutable audit events for authentication, role changes, API keys, and deletions</p>
+            </div>
+            <button class="btn-secondary" onclick="loadAdminDashboard()" style="padding: 0.35rem 0.75rem; font-size: 0.78rem;" type="button">
+              Refresh Logs
+            </button>
+          </div>
+          <div class="glass-card" style="padding: 1.25rem 1.5rem;" id="system-audit-container"></div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ================= AUTH OVERLAY (PRODUCTION SIGN IN / REGISTER) ================= -->
+  <div class="auth-overlay" id="auth-overlay">
+    <div class="auth-card">
+
+      <!-- Logo banner -->
+      <div class="auth-logo">
+        <div class="auth-logo-box">AI</div>
+        <div>
+          <div class="auth-logo-title">MicroAI Enterprise Hub</div>
+          <div class="auth-logo-sub">MSME360 Document AI &amp; RBAC Security</div>
+        </div>
+      </div>
+
+      <!-- VIEW 1: LOGIN -->
+      <div id="auth-view-login">
+        <div class="auth-heading">Sign In</div>
+        <div class="auth-sub">Authenticate with your enterprise credentials to access Document AI</div>
+
+        <div class="auth-error-msg" id="login-error-msg"></div>
+
+        <form id="form-login" onsubmit="handleLoginSubmit(event)" class="auth-form-group">
+          <div class="auth-field">
+            <label for="login-username">Username or Email</label>
+            <input type="text" id="login-username" placeholder="Enter username" required autocomplete="username">
+          </div>
+
+          <div class="auth-field">
+            <label for="login-password">Password</label>
+            <div class="password-input-wrap">
+              <input type="password" id="login-password" placeholder="Enter password" required autocomplete="current-password">
+              <button type="button" class="btn-toggle-pass" onclick="togglePasswordVisibility('login-password', this)">Show</button>
+            </div>
+          </div>
+
+          <button type="submit" class="auth-submit-btn" id="btn-login-submit">
+            Sign In to Workspace
+          </button>
+        </form>
+
+        <div class="auth-switch">
+          <span>Need a read-only account? </span>
+          <a onclick="switchAuthView('register')">Request Viewer Access</a>
+        </div>
+      </div>
+
+      <!-- VIEW 2: REGISTER -->
+      <div id="auth-view-register" style="display: none;">
+        <div class="auth-heading">Create Account</div>
+        <div class="auth-sub">Self-registration provisions a scoped Viewer account</div>
+
+        <div class="auth-error-msg" id="register-error-msg"></div>
+
+        <form id="form-register" onsubmit="handleRegisterSubmit(event)" class="auth-form-group">
+          <div class="auth-field">
+            <label for="reg-fullname">Full Name</label>
+            <input type="text" id="reg-fullname" placeholder="Jane Doe" required>
+          </div>
+
+          <div class="auth-field">
+            <label for="reg-username">Username</label>
+            <input type="text" id="reg-username" placeholder="janedoe" required autocomplete="username">
+          </div>
+
+          <div class="auth-field">
+            <label for="reg-email">Work Email Address</label>
+            <input type="email" id="reg-email" placeholder="jane@company.com" required autocomplete="email">
+          </div>
+
+          <div class="auth-field">
+            <label for="reg-password">Password (8+ chars, upper/lower/digit/symbol)</label>
+            <div class="password-input-wrap">
+              <input type="password" id="reg-password" placeholder="Minimum 8 characters" required minlength="8" autocomplete="new-password">
+              <button type="button" class="btn-toggle-pass" onclick="togglePasswordVisibility('reg-password', this)">Show</button>
+            </div>
+          </div>
+
+          <button type="submit" class="auth-submit-btn" id="btn-register-submit">
+            Create Account
+          </button>
+        </form>
+
+        <div class="auth-switch">
+          <span>Already registered? </span>
+          <a onclick="switchAuthView('login')">Back to Sign In</a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ================= PROFILE SLIDE-IN PANEL ================= -->
+  <aside class="profile-panel" id="profile-panel">
+    <div class="profile-panel-header">
+      <h3>User Profile &amp; Security</h3>
+      <button class="panel-close-btn" id="btn-close-profile" onclick="toggleProfilePanel(false)" type="button">Close</button>
+    </div>
+
+    <div class="profile-panel-body">
+      <div class="profile-avatar">
+        <div class="avatar-circle" id="panel-avatar-circle">AD</div>
+        <div class="profile-name" id="panel-fullname">System Administrator</div>
+        <div style="font-size: 0.8rem; color: var(--text-dim);" id="panel-username">@admin</div>
+        <div class="profile-role role-ADMIN" id="panel-role">ADMIN</div>
+      </div>
+
+      <div class="profile-stat-row">
+        <div class="profile-stat">
+          <div class="stat-val" id="panel-doc-count">0</div>
+          <div class="stat-lbl">Invoices Ingested</div>
+        </div>
+        <div class="profile-stat">
+          <div class="stat-val" style="color: var(--accent-emerald);">Active</div>
+          <div class="stat-lbl">Account Status</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="profile-section-title">Granted Permissions (RBAC)</div>
+        <div class="permissions-list" id="panel-perms-container"></div>
+      </div>
+
+      <form class="profile-form" id="form-profile-edit" onsubmit="handleProfileUpdate(event)">
+        <div class="profile-section-title">Account Details</div>
+        <div class="profile-field">
+          <label for="profile-edit-name">Full Name</label>
+          <input type="text" id="profile-edit-name" required>
+        </div>
+        <div class="profile-field">
+          <label for="profile-edit-email">Email Address</label>
+          <input type="email" id="profile-edit-email" required>
+        </div>
+        <button type="submit" class="btn-profile-save">Save Profile Changes</button>
+      </form>
+
+      <div>
+        <div class="profile-section-title">Security &amp; Password</div>
+        <button type="button" class="change-pass-toggle" onclick="toggleChangePassForm()">Change Account Password</button>
+
+        <form class="change-pass-form profile-form" id="form-change-password" onsubmit="handlePasswordChange(event)">
+          <div class="profile-field">
+            <label for="pass-current">Current Password</label>
+            <input type="password" id="pass-current" required>
+          </div>
+          <div class="profile-field">
+            <label for="pass-new">New Password (min 8 chars + symbol)</label>
+            <input type="password" id="pass-new" required minlength="8">
+          </div>
+          <div class="profile-field">
+            <label for="pass-confirm">Confirm New Password</label>
+            <input type="password" id="pass-confirm" required minlength="8">
+          </div>
+          <button type="submit" class="btn-profile-save" style="background: var(--accent-cyan); color: #020617; font-weight: 700;">
+            Update Password
+          </button>
+        </form>
+      </div>
+
+      <div style="margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+        <div class="profile-action-row">
+          <button type="button" class="btn-profile-logout" style="flex: 1;" onclick="handleLogout(false)">
+            Sign Out
+          </button>
+          <button type="button" class="btn-profile-logout" style="flex: 1; background: rgba(239,68,68,0.2);" onclick="handleLogout(true)" title="Invalidate all active sessions across devices">
+            Sign Out All
+          </button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ================= CREATE USER MODAL (ADMIN ONLY) ================= -->
+  <div class="modal-overlay hidden" id="modal-create-user">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Provision New Enterprise User</h3>
+        <button class="modal-close" onclick="closeCreateUserModal()" type="button">Close</button>
+      </div>
+
+      <form id="form-admin-create-user" onsubmit="handleAdminCreateUser(event)">
+        <div class="modal-field">
+          <label for="newuser-fullname">Full Name</label>
+          <input type="text" id="newuser-fullname" placeholder="e.g. Finance Analyst" required>
+        </div>
+
+        <div class="modal-field">
+          <label for="newuser-username">Username</label>
+          <input type="text" id="newuser-username" placeholder="e.g. finance_user" required>
+        </div>
+
+        <div class="modal-field">
+          <label for="newuser-email">Email Address</label>
+          <input type="email" id="newuser-email" placeholder="user@enterprise.com" required>
+        </div>
+
+        <div class="modal-field">
+          <label for="newuser-password">Temporary Password (8+ chars, upper/lower/digit/symbol)</label>
+          <input type="password" id="newuser-password" placeholder="Strong temporary password" required minlength="8">
+        </div>
+
+        <div class="modal-field">
+          <label for="newuser-role">Assigned RBAC Role</label>
+          <select id="newuser-role" required>
+            <option value="VIEWER">Viewer (Read-Only access)</option>
+            <option value="REVIEWER" selected>Reviewer (Upload, Edit, Approve, Export)</option>
+            <option value="MANAGER">Manager (All Reviewer + View All + Analytics + Delete)</option>
+            <option value="ADMIN">Admin (Full Administrative Access)</option>
+          </select>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-modal-cancel" onclick="closeCreateUserModal()">Cancel</button>
+          <button type="submit" class="btn-modal-create">Provision User</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= EDIT VENDOR MODAL (MANAGER+) ================= -->
+  <div class="modal-overlay hidden" id="modal-edit-vendor">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="vendor-modal-title">Edit Vendor Profile</h3>
+        <button class="modal-close" onclick="closeVendorModal()" type="button">Close</button>
+      </div>
+      <form id="form-edit-vendor" onsubmit="handleSaveVendor(event)">
+        <input type="hidden" id="edit-vendor-id">
+        <div class="modal-field">
+          <label for="edit-vendor-email">Billing / Accounts Email</label>
+          <input type="email" id="edit-vendor-email" placeholder="billing@vendor.com">
+        </div>
+        <div class="modal-field">
+          <label for="edit-vendor-phone">Phone Number</label>
+          <input type="text" id="edit-vendor-phone" placeholder="+91 98765 43210">
+        </div>
+        <div class="modal-field">
+          <label for="edit-vendor-address">Registered Address</label>
+          <input type="text" id="edit-vendor-address" placeholder="Street, City, State, Postal Code">
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-modal-cancel" onclick="closeVendorModal()">Cancel</button>
+          <button type="submit" class="btn-modal-create">Save Vendor Details</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Processing Modal Overlay -->
+  <div class="loading-overlay" id="loading-overlay">
+    <div class="simple-spinner"></div>
+    <div class="loading-text" id="loading-text">Processing Document...</div>
+    <div class="loading-sub" id="loading-sub">Running OCR &amp; layout parsing...</div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
