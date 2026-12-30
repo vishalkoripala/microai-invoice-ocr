@@ -16,13 +16,15 @@ htmlcov/
 # Environment & secrets
 .env
 .env.*
+!.env.example
 
 # Runtime storage & generated artifacts
-storage/*
-!storage/.gitkeep
+storage/
+*.log
 
-# IDE / tool runtime files
+# IDE / OS / tool runtime files
 .github/modernize/.runtime/
 .vscode/
 .idea/
-*.log
+.DS_Store
+Thumbs.db

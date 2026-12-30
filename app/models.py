@@ -1,5 +1,7 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import List, Optional, Dict, Any
+
+ALLOWED_REVIEW_STATUSES = {"APPROVED", "REJECTED", "VERIFIED", "NEEDS_REVIEW", "DRAFT"}
 
 class LineItemSchema(BaseModel):
     id: Optional[str] = None
@@ -47,9 +49,17 @@ class ReviewSaveRequest(BaseModel):
     discount: float = 0.0
     total_amount: float = 0.0
     currency: str = "USD"
-    review_status: str = "APPROVED"  # APPROVED, REJECTED, VERIFIED, NEEDS_REVIEW
+    review_status: str = "APPROVED"  # APPROVED, REJECTED, VERIFIED, NEEDS_REVIEW, DRAFT
     notes: Optional[str] = None
     line_items: List[LineItemSchema] = []
+
+    @field_validator("review_status")
+    @classmethod
+    def validate_review_status(cls, v: str) -> str:
+        norm = (v or "").strip().upper()
+        if norm not in ALLOWED_REVIEW_STATUSES:
+            raise ValueError(f"Invalid review_status. Allowed: {sorted(ALLOWED_REVIEW_STATUSES)}")
+        return norm
 
 class DocumentAuditLogSchema(BaseModel):
     id: str

@@ -299,6 +299,8 @@ async function handleLogout(allDevices = false) {
   state.authToken = null;
   state.refreshToken = null;
   state.currentUser = null;
+  state.currentDocId = null;
+  state.currentDocData = null;
   state.selectedDocIds.clear();
   localStorage.removeItem('microai_access_token');
   localStorage.removeItem('microai_refresh_token');
@@ -807,6 +809,9 @@ function updateZoomDisplay() {
 function renderExtractedFields(ext, ocrPages) {
   if (!ext) return;
 
+  const subtotalField = document.getElementById('field-subtotal');
+  if (subtotalField) delete subtotalField.dataset.userEdited;
+
   document.getElementById('field-vendor-name').value = ext.vendor_name || '';
   document.getElementById('field-invoice-number').value = ext.invoice_number || '';
   document.getElementById('field-invoice-date').value = ext.invoice_date || '';
@@ -896,12 +901,21 @@ function addLineItemRow() {
   tbody.appendChild(tr);
 }
 
+function markSubtotalEdited() {
+  const subtotalField = document.getElementById('field-subtotal');
+  if (subtotalField) subtotalField.dataset.userEdited = 'true';
+}
+
 function removeLineItemRow(btn) {
+  const subtotalField = document.getElementById('field-subtotal');
+  if (subtotalField) delete subtotalField.dataset.userEdited;
   btn.closest('tr').remove();
   recalcTotals();
 }
 
 function recalcLineTotal(input) {
+  const subtotalField = document.getElementById('field-subtotal');
+  if (subtotalField) delete subtotalField.dataset.userEdited;
   const row = input.closest('tr');
   const qty = parseFloat(row.querySelector('.item-qty').value) || 0;
   const price = parseFloat(row.querySelector('.item-price').value) || 0;
@@ -916,13 +930,15 @@ function recalcTotals() {
     if (totalInput) subtotal += parseFloat(totalInput.value) || 0;
   });
 
-  if (subtotal > 0 && !document.getElementById('field-subtotal').dataset.userEdited) {
-    document.getElementById('field-subtotal').value = subtotal.toFixed(2);
+  const subtotalField = document.getElementById('field-subtotal');
+  if (subtotal > 0 && subtotalField && !subtotalField.dataset.userEdited) {
+    subtotalField.value = subtotal.toFixed(2);
   }
 
   const tax = parseFloat(document.getElementById('field-tax-amount').value) || 0;
   const discount = parseFloat(document.getElementById('field-discount').value) || 0;
-  const grandTotal = (parseFloat(document.getElementById('field-subtotal').value) || subtotal) + tax - discount;
+  const effectiveSubtotal = parseFloat(subtotalField ? subtotalField.value : '') || 0;
+  const grandTotal = effectiveSubtotal + tax - discount;
   document.getElementById('field-total-amount').value = Math.max(0, grandTotal).toFixed(2);
 }
 

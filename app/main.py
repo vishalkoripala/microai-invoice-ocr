@@ -114,6 +114,25 @@ def verify_file_signature(content: bytes, ext: str) -> bool:
         return content.startswith(b"\xff\xd8")
     return False
 
+
+async def read_upload_bounded(file: UploadFile, max_bytes: int) -> bytes:
+    """Read UploadFile in chunks, rejecting payloads larger than max_bytes before exhausting memory."""
+    chunks = []
+    total = 0
+    chunk_size = 1024 * 1024  # 1 MB
+    while True:
+        chunk = await file.read(chunk_size)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=400,
+                detail=f"File exceeds maximum allowed size of {max_bytes // (1024 * 1024)}MB"
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
 # ----------------- Helper Functions -----------------
 def execute_extraction(doc_id: str):
     doc = get_document_by_id(doc_id)
@@ -176,7 +195,8 @@ async def upload_invoice(
     Validates file extension and size, stores file, creates document record.
     Optionally triggers auto-processing immediately.
     """
-    ext = Path(file.filename).suffix.lower()
+    raw_name = file.filename or "document"
+    ext = Path(raw_name).suffix.lower()
     if ext not in SUPPORTED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
@@ -184,24 +204,20 @@ async def upload_invoice(
         )
 
     # Sanitize filename against path traversal
-    base_name = Path(file.filename).name
+    base_name = Path(raw_name).name
     clean_filename = re.sub(r"[^\w\s.-]", "_", base_name).strip() or "document"
     
     doc_id = f"doc_{uuid.uuid4().hex[:12]}"
     saved_filename = f"{doc_id}_{clean_filename}"
-    file_path = (UPLOADS_DIR / saved_filename).resolve()
+    uploads_root = UPLOADS_DIR.resolve()
+    file_path = (uploads_root / saved_filename).resolve()
 
-    # Verify destination is strictly within UPLOADS_DIR
-    if not str(file_path).startswith(str(UPLOADS_DIR.resolve())):
+    # Verify destination is strictly within UPLOADS_DIR (prevents sibling-prefix bypass)
+    if not file_path.is_relative_to(uploads_root):
         raise HTTPException(status_code=400, detail="Invalid file destination path")
 
-    # Read and validate size
-    content = await file.read()
-    if len(content) > MAX_FILE_SIZE_BYTES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"File exceeds maximum allowed size of {MAX_FILE_SIZE_BYTES // (1024*1024)}MB"
-        )
+    # Read bounded size and validate signature
+    content = await read_upload_bounded(file, MAX_FILE_SIZE_BYTES)
 
     # Verify true binary file signature
     if not verify_file_signature(content, ext):
@@ -428,7 +444,7 @@ async def get_invoice_file(
     uploads_root = UPLOADS_DIR.resolve()
     samples_root = SAMPLES_DIR.resolve()
 
-    is_safe = str(resolved_path).startswith(str(uploads_root)) or str(resolved_path).startswith(str(samples_root))
+    is_safe = resolved_path.is_relative_to(uploads_root) or resolved_path.is_relative_to(samples_root)
     if not is_safe:
         raise HTTPException(status_code=403, detail="Access denied: unauthorized file path")
 

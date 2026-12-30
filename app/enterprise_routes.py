@@ -26,7 +26,7 @@ from app.database import (
     rebuild_vendors_from_extracted, get_connection
 )
 from app.services.vendor_service import sync_vendor_from_invoice
-from app.services.webhook_service import dispatch_webhook_event
+from app.services.webhook_service import dispatch_webhook_event, validate_webhook_url
 from app.services.export_service import sanitize_csv_cell
 from app.logger import logger
 
@@ -188,9 +188,9 @@ async def register_webhook(
     req: CreateWebhookRequest,
     current_user: dict = Depends(require_permission("webhooks:manage"))
 ):
-    parsed_url = urlparse(req.url.strip())
-    if parsed_url.scheme not in ("http", "https") or not parsed_url.netloc:
-        raise HTTPException(status_code=400, detail="Webhook URL must be a valid http:// or https:// endpoint.")
+    ok, err_msg = validate_webhook_url(req.url, resolve_dns=False)
+    if not ok:
+        raise HTTPException(status_code=400, detail=err_msg)
     if not req.events:
         raise HTTPException(status_code=400, detail="At least one subscription event must be provided.")
 
@@ -241,7 +241,7 @@ async def upload_batch(
     Enterprise Multi-Document Batch Ingestion.
     Accepts up to MAX_BATCH_FILES invoices simultaneously and executes OCR + extraction.
     """
-    from app.main import execute_extraction, verify_file_signature
+    from app.main import execute_extraction, verify_file_signature, read_upload_bounded
 
     if not files:
         raise HTTPException(status_code=400, detail="At least one file is required.")
@@ -270,15 +270,22 @@ async def upload_batch(
         clean_name = re.sub(r"[^\w\s.-]", "_", base_name).strip() or "document"
         doc_id = f"doc_{uuid.uuid4().hex[:12]}"
         saved_filename = f"{doc_id}_{clean_name}"
-        file_path = (UPLOADS_DIR / saved_filename).resolve()
+        uploads_root = UPLOADS_DIR.resolve()
+        file_path = (uploads_root / saved_filename).resolve()
 
-        if not str(file_path).startswith(str(UPLOADS_DIR.resolve())):
+        if not file_path.is_relative_to(uploads_root):
             failed_files.append({"file": fname, "reason": "Invalid destination path"})
             update_batch_job_progress(batch_id, 0, 1)
             continue
 
-        content = await file.read()
-        if len(content) > MAX_FILE_SIZE_BYTES or not verify_file_signature(content, ext):
+        try:
+            content = await read_upload_bounded(file, MAX_FILE_SIZE_BYTES)
+        except HTTPException as exc:
+            failed_files.append({"file": fname, "reason": exc.detail})
+            update_batch_job_progress(batch_id, 0, 1)
+            continue
+
+        if not verify_file_signature(content, ext):
             failed_files.append({"file": fname, "reason": "Invalid signature or size limit exceeded"})
             update_batch_job_progress(batch_id, 0, 1)
             continue
@@ -393,7 +400,7 @@ async def headless_erp_ingest(
     Headless ERP Ingestion Endpoint.
     Authenticates via 'X-API-Key' header. Used for SAP, Zoho, Tally, QuickBooks automation.
     """
-    from app.main import execute_extraction, verify_file_signature
+    from app.main import execute_extraction, verify_file_signature, read_upload_bounded
 
     api_key = request.headers.get("X-API-Key")
     if not api_key:
@@ -411,21 +418,17 @@ async def headless_erp_ingest(
     if ext not in SUPPORTED_EXTENSIONS:
         raise HTTPException(status_code=400, detail=f"Unsupported format '{ext}'")
 
-    content = await file.read()
-    if len(content) > MAX_FILE_SIZE_BYTES:
-        raise HTTPException(
-            status_code=400,
-            detail=f"File exceeds maximum allowed size of {MAX_FILE_SIZE_BYTES // (1024 * 1024)}MB"
-        )
+    content = await read_upload_bounded(file, MAX_FILE_SIZE_BYTES)
     if not verify_file_signature(content, ext):
         raise HTTPException(status_code=400, detail="Invalid file signature")
 
     doc_id = f"doc_{uuid.uuid4().hex[:12]}"
     clean_name = re.sub(r"[^\w\s.-]", "_", Path(fname).name).strip() or "invoice"
     saved_filename = f"{doc_id}_{clean_name}"
-    file_path = (UPLOADS_DIR / saved_filename).resolve()
+    uploads_root = UPLOADS_DIR.resolve()
+    file_path = (uploads_root / saved_filename).resolve()
 
-    if not str(file_path).startswith(str(UPLOADS_DIR.resolve())):
+    if not file_path.is_relative_to(uploads_root):
         raise HTTPException(status_code=400, detail="Invalid destination path")
 
     with open(file_path, "wb") as f:

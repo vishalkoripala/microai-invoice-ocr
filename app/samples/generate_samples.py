@@ -385,8 +385,8 @@ def create_mobile_photo_receipt(output_path: Path):
 
     img.save(output_path, "JPEG", quality=92)
 
-def generate_all_samples():
-    """Generates all 6 sample documents into app/samples"""
+def generate_all_samples(force: bool = False):
+    """Generates all 6 sample documents into app/samples if missing (or when force=True)."""
     sample_files = {
         "sample_1_digital_techcorp.pdf": create_digital_invoice_pdf,
         "sample_2_scanned_apollo.png": create_scanned_invoice_image,
@@ -399,7 +399,8 @@ def generate_all_samples():
     results = []
     for filename, func in sample_files.items():
         out_path = SAMPLES_DIR / filename
-        func(out_path)
+        if force or not out_path.exists():
+            func(out_path)
         results.append({
             "filename": filename,
             "path": str(out_path),

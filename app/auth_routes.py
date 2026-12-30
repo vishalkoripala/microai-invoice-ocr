@@ -79,6 +79,22 @@ class UpdateProfileRequest(BaseModel):
     full_name: str
     email: str
 
+    @field_validator("full_name")
+    @classmethod
+    def full_name_valid(cls, v):
+        v = v.strip()
+        if len(v) < 2 or len(v) > 80:
+            raise ValueError("Full name must be 2-80 characters.")
+        return v
+
+    @field_validator("email")
+    @classmethod
+    def email_valid(cls, v):
+        v = v.strip().lower()
+        if "@" not in v or "." not in v.split("@")[-1]:
+            raise ValueError("Invalid email address.")
+        return v
+
 class ChangePasswordRequest(BaseModel):
     current_password: str
     new_password: str
@@ -193,8 +209,9 @@ def require_permission(permission: str):
 
 @router.post("/login")
 async def login(req: LoginRequest, request: Request):
-    """Authenticate user and issue access + refresh token pair."""
-    user = get_user_by_username(req.username)
+    """Authenticate user (by username or email) and issue access + refresh token pair."""
+    ident = req.username.strip().lower()
+    user = get_user_by_username(ident) or get_user_by_email(ident)
     if not user or not verify_password(req.password, user["hashed_password"]):
         log_system_audit(None, req.username, "LOGIN_FAILED", "Invalid credentials",
                          ip_address=request.client.host if request.client else "")

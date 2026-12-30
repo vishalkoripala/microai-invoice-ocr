@@ -136,8 +136,8 @@ def extract_vendor_name(lines: List[str]) -> Tuple[Optional[str], float]:
         if any(ex in clean_lower for ex in excluded_keywords):
             continue
             
-        # If contains numbers or colons at the start, likely not company title
-        if re.match(r"^(\d+|date|no:|tel:|phone:)", clean_lower):
+        # If contains numbers, colons, or OCR-noisy "Bill To"/"Ship To" prefix, skip
+        if re.match(r"^(\d+|date|no:|tel:|phone:|bill\s*t[oa0]\b|ship\s*t[oa0]\b|customer\b)", clean_lower):
             continue
 
         score = 0.5
@@ -241,6 +241,8 @@ def extract_gst_number(text: str) -> Tuple[Optional[str], float]:
 def extract_totals(text: str) -> Dict[str, Tuple[float, float]]:
     """
     Extracts subtotal, tax amount, discount, and grand total.
+    Handles symbols/codes ($, ₹, €, £, INR, USD, EUR, GBP, Rs.), parenthetical rates like Tax (18%):,
+    and cell-per-line PDF layouts where the label and amount appear on consecutive lines.
     """
     res = {
         "subtotal": (0.0, 0.0),
@@ -248,11 +250,13 @@ def extract_totals(text: str) -> Dict[str, Tuple[float, float]]:
         "discount": (0.0, 0.0),
         "total_amount": (0.0, 0.0)
     }
+    curr_prefix = r"(?:(?:[$₹€£]|INR|USD|EUR|GBP|Rs\.?)\s*)?"
+    opt_pct = r"(?:\s*\([^)]{1,18}\))?"
 
     # Grand Total patterns
     total_patterns = [
-        r"(?:grand\s*total|total\s*amount|total\s*due|amount\s*payable|invoice\s*total|balance\s*due)\s*[:#.-]?\s*(?:[$₹€£]\s*)?([0-9,]+\.?[0-9]{0,2})",
-        r"(?:\btotal\b)\s*[:#.-]?\s*(?:[$₹€£]\s*)?([0-9,]+\.?[0-9]{0,2})"
+        rf"(?:grand\s*total(?:\s*payable)?|total\s*amount|total\s*due|amount\s*payable|invoice\s*total|balance\s*due){opt_pct}\s*[:#.-]?\s*{curr_prefix}([0-9,]+\.?[0-9]{{0,2}})",
+        rf"(?:\btotal\b){opt_pct}\s*[:#.-]?\s*{curr_prefix}([0-9,]+\.?[0-9]{{0,2}})"
     ]
     for p in total_patterns:
         m = re.search(p, text, re.IGNORECASE)
@@ -264,7 +268,7 @@ def extract_totals(text: str) -> Dict[str, Tuple[float, float]]:
 
     # Subtotal patterns
     subtotal_patterns = [
-        r"(?:sub\s*total|subtotal|taxable\s*value|net\s*amount)\s*[:#.-]?\s*(?:[$₹€£]\s*)?([0-9,]+\.?[0-9]{0,2})"
+        rf"(?:consignment\s*subtotal|sub\s*total|subtotal|taxable\s*value|net\s*amount){opt_pct}\s*[:#.-]?\s*{curr_prefix}([0-9,]+\.?[0-9]{{0,2}})"
     ]
     for p in subtotal_patterns:
         m = re.search(p, text, re.IGNORECASE)
@@ -276,19 +280,20 @@ def extract_totals(text: str) -> Dict[str, Tuple[float, float]]:
 
     # Tax amount patterns
     tax_patterns = [
-        r"(?:tax\s*amount|total\s*tax|sales\s*tax|vat\s*amount|gst\s*amount|cgst\s*\+\s*sgst|igst)\s*[:#.-]?\s*(?:[$₹€£]\s*)?([0-9,]+\.?[0-9]{0,2})",
-        r"(?:\btax\b)\s*[:#.-]?\s*(?:[$₹€£]\s*)?([0-9,]+\.?[0-9]{0,2})"
+        rf"(?:gst\s*tax\s*amount|tax\s*amount|total\s*tax|sales\s*tax|vat\s*amount|gst\s*amount|cgst\s*\+\s*sgst|igst){opt_pct}\s*[:#.-]?\s*{curr_prefix}([0-9,]+\.?[0-9]{{0,2}})",
+        rf"(?:\btax\b|\bgst\b){opt_pct}\s*[:#.-]?\s*{curr_prefix}([0-9,]+\.?[0-9]{{0,2}})"
     ]
     for p in tax_patterns:
         m = re.search(p, text, re.IGNORECASE)
         if m:
             val = parse_amount(m.group(1))
-            res["tax_amount"] = (val, 0.88)
-            break
+            if val > 0:
+                res["tax_amount"] = (val, 0.88)
+                break
 
     # Discount patterns
     discount_patterns = [
-        r"(?:discount|less\s*discount|rebate|promo)\s*[:#.-]?\s*(?:[$₹€£]\s*)?([0-9,]+\.?[0-9]{0,2})"
+        rf"(?:freight\s*discount|less\s*discount|discount|rebate|promo){opt_pct}\s*[:#.-]?\s*{curr_prefix}([0-9,]+\.?[0-9]{{0,2}})"
     ]
     for p in discount_patterns:
         m = re.search(p, text, re.IGNORECASE)
@@ -302,82 +307,101 @@ def extract_totals(text: str) -> Dict[str, Tuple[float, float]]:
 def extract_line_items(text: str) -> List[Dict[str, Any]]:
     """
     Extracts tabular line items: Item name, quantity, unit price, tax %, line total.
+    Supports both single-row horizontal text and vertical cell-per-line PDF extraction.
     """
     lines = [l.strip() for l in text.split("\n") if l.strip()]
     items = []
-    
-    # Table header recognition
+
     table_started = False
-    stop_keywords = ["subtotal", "sub total", "total", "tax", "grand total", "notes", "terms", "payment info", "bank details", "thank you", "authorized signatory"]
-    
-    for idx, line in enumerate(lines):
+    stop_keywords = ["subtotal", "sub total", "consignment subtotal", "grand total", "tax amount", "tax (", "notes", "terms", "payment info", "bank details", "thank you", "authorized signatory", "continued on page"]
+    header_tokens = {"item description", "item name / description", "consignment item details", "qty", "quantity", "units", "unit price", "unit price ($)", "unit rate", "tax %", "line total", "line total ($)", "total (inr)", "amount", "rate", "description", "service description"}
+
+    def _is_pure_number(s: str) -> Optional[float]:
+        if re.match(r"^[$₹€£]?\s*[0-9,]+\.?[0-9]{0,2}\s*%?$", s):
+            return parse_amount(s)
+        return None
+
+    i = 0
+    while i < len(lines):
+        line = lines[i]
         line_lower = line.lower()
-        
-        # Check if line looks like a table header
+
         if not table_started:
-            if ("desc" in line_lower or "item" in line_lower or "particular" in line_lower) and \
-               ("qty" in line_lower or "price" in line_lower or "rate" in line_lower or "amount" in line_lower or "total" in line_lower):
-                table_started = True
-                continue
+            if ("desc" in line_lower or "item" in line_lower or "particular" in line_lower):
+                if ("qty" in line_lower or "price" in line_lower or "rate" in line_lower or "amount" in line_lower or "total" in line_lower) or (
+                    i + 1 < len(lines) and lines[i + 1].lower() in header_tokens
+                ):
+                    table_started = True
+                    # Skip any standalone vertical header lines right after the first header cell
+                    i += 1
+                    while i < len(lines) and lines[i].lower() in header_tokens:
+                        i += 1
+                    continue
+            i += 1
             continue
-            
-        # Check stop conditions
-        if any(re.search(rf"\b{re.escape(k)}\b", line_lower) for k in stop_keywords):
+
+        # Skip repeated header tokens or page separators
+        if line_lower in header_tokens:
+            i += 1
+            continue
+
+        if any(k in line_lower for k in stop_keywords):
             break
-            
-        # Try parsing line as item row: Description ... Qty ... Price ... Total
-        # Example: "Consulting Services 10 150.00 1,500.00"
-        # Or: "Widget Pro 2 x $25.00 = $50.00"
+
+        # Case A: Horizontal single-line item (description + >=2 numbers on same line)
         numbers = re.findall(r"[$₹€£]?\s*([0-9,]+\.?[0-9]{0,2})", line)
-        if len(numbers) >= 2:
-            # Extract item description by taking text preceding the first numeric column
-            # Find index where numbers begin
+        if len(numbers) >= 2 and _is_pure_number(line) is None:
             first_num_match = re.search(r"[$₹€£]?\s*([0-9,]+\.?[0-9]{0,2})", line)
             desc = line[:first_num_match.start()].strip() if first_num_match else ""
             if not desc or len(desc) < 2:
                 desc = f"Item {len(items) + 1}"
-            
-            # Clean punctuation from desc
             desc = re.sub(r"^[0-9]+[.)]\s*", "", desc).strip()
-            
             clean_nums = [parse_amount(n) for n in numbers if parse_amount(n) > 0]
             if len(clean_nums) == 2:
-                # Qty and Line Total OR Unit Price and Line Total
                 if clean_nums[0] < 100 and clean_nums[1] >= clean_nums[0]:
-                    qty = clean_nums[0]
-                    total = clean_nums[1]
+                    qty, total = clean_nums[0], clean_nums[1]
                     price = round(total / qty, 2) if qty > 0 else total
                 else:
-                    qty = 1.0
-                    price = clean_nums[0]
-                    total = clean_nums[1]
-                items.append({
-                    "item_name": desc,
-                    "quantity": qty,
-                    "unit_price": price,
-                    "tax_percent": 0.0,
-                    "line_total": total
-                })
+                    qty, price, total = 1.0, clean_nums[0], clean_nums[1]
+                items.append({"item_name": desc, "quantity": qty, "unit_price": price, "tax_percent": 0.0, "line_total": total})
             elif len(clean_nums) >= 3:
-                # Typically Qty, Unit Price, Line Total (or with Tax %)
-                qty = clean_nums[0]
-                price = clean_nums[1]
-                total = clean_nums[-1]
+                qty, price, total = clean_nums[0], clean_nums[1], clean_nums[-1]
+                tax_p = clean_nums[2] if len(clean_nums) >= 4 and clean_nums[2] <= 50.0 else 0.0
+                items.append({"item_name": desc, "quantity": qty, "unit_price": price, "tax_percent": tax_p, "line_total": total})
+            i += 1
+            continue
+
+        # Case B: Vertical cell-per-line PDF row (description line followed by 3 or 4 numeric lines)
+        if _is_pure_number(line) is None and not re.match(r"^(total|tax|discount|gst|page|reference)\b", line_lower):
+            nums_block = []
+            j = i + 1
+            while j < len(lines) and len(nums_block) < 4:
+                val = _is_pure_number(lines[j])
+                if val is None:
+                    break
+                nums_block.append((lines[j], val))
+                j += 1
+            if len(nums_block) >= 3:
+                desc = re.sub(r"^[0-9]+[.)]\s*", "", line).strip()
+                qty = nums_block[0][1]
+                price = nums_block[1][1]
                 tax_p = 0.0
-                if len(clean_nums) >= 4 and clean_nums[2] <= 50.0:
-                    tax_p = clean_nums[2]
-                
+                total = nums_block[-1][1]
+                if len(nums_block) == 4 and ("%" in nums_block[2][0] or nums_block[2][1] <= 50.0):
+                    tax_p = nums_block[2][1]
                 items.append({
                     "item_name": desc,
-                    "quantity": qty,
+                    "quantity": qty if qty > 0 else 1.0,
                     "unit_price": price,
                     "tax_percent": tax_p,
                     "line_total": total
                 })
+                i = j
+                continue
 
-    # If no line items extracted, attempt simple fallback
+        i += 1
+
     if not items:
-        # Fallback to single item from grand total or generic description
         items.append({
             "item_name": "Standard Document Item / Service",
             "quantity": 1.0,

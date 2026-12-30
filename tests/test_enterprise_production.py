@@ -217,3 +217,51 @@ def test_batch_upload_and_bulk_approve_export_scoping():
         headers=rev_headers
     )
     assert scoped_deny.status_code == 403
+
+
+def test_webhook_ssrf_blocks_loopback_and_metadata():
+    admin_headers = _login("admin", "Admin@MicroAI2026")
+    for blocked_url in [
+        "http://127.0.0.1:8000/api/health",
+        "http://localhost:8000/internal",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://10.0.0.5/hook",
+    ]:
+        res = client.post(
+            "/api/enterprise/webhooks",
+            json={"url": blocked_url, "events": ["invoice.approved"]},
+            headers=admin_headers
+        )
+        assert res.status_code == 400, f"Expected SSRF block for {blocked_url}, got {res.status_code}"
+
+
+def test_login_with_email_and_cache_control_headers():
+    res = client.post("/api/auth/login", json={"username": "admin@microai.hub", "password": "Admin@MicroAI2026"})
+    assert res.status_code == 200
+    assert res.headers.get("Cache-Control") == "no-store"
+    assert "Permissions-Policy" in res.headers
+
+
+def test_review_status_validation_rejects_invalid_and_allows_draft():
+    admin_headers = _login("admin", "Admin@MicroAI2026")
+    load_res = client.post("/api/sample-documents/load/sample_1", headers=admin_headers)
+    doc_id = load_res.json()["document_id"]
+
+    bad_payload = {
+        "vendor_name": "TechCorp",
+        "total_amount": 100.0,
+        "review_status": "BOGUS_STATUS",
+        "line_items": []
+    }
+    bad_res = client.post(f"/api/invoice/{doc_id}/review", json=bad_payload, headers=admin_headers)
+    assert bad_res.status_code == 422
+
+    draft_payload = {
+        "vendor_name": "TechCorp",
+        "total_amount": 100.0,
+        "review_status": "DRAFT",
+        "line_items": []
+    }
+    draft_res = client.post(f"/api/invoice/{doc_id}/review", json=draft_payload, headers=admin_headers)
+    assert draft_res.status_code == 200
+

@@ -1045,10 +1045,18 @@ def bulk_approve_invoices(doc_ids: List[str], user_id: str, username: str) -> in
                     "UPDATE documents SET upload_status = 'PROCESSED' WHERE id = ?",
                     (doc_id,)
                 )
-                log_audit_event(doc_id, "APPROVED", {"action": "BULK_APPROVED", "by": username})
+                audit_id = f"aud_{uuid.uuid4().hex[:12]}"
+                conn.execute(
+                    "INSERT INTO document_audit_logs (id, document_id, event_type, event_payload, created_at) VALUES (?, ?, ?, ?, ?)",
+                    (audit_id, doc_id, "APPROVED", json.dumps({"action": "BULK_APPROVED", "by": username}), now)
+                )
                 approved_count += 1
+        sys_audit_id = f"saud_{uuid.uuid4().hex[:12]}"
+        conn.execute(
+            "INSERT INTO system_audit_logs (id, user_id, username, action, details, ip_address, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (sys_audit_id, user_id, username, "BULK_INVOICES_APPROVED", f"count={approved_count}", "", now)
+        )
         conn.commit()
-        log_system_audit(user_id, username, "BULK_INVOICES_APPROVED", f"count={approved_count}")
         return approved_count
     finally:
         conn.close()

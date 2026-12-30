@@ -19,23 +19,23 @@
         <div class="brand-title">
           MicroAI Hub <span class="brand-badge">Enterprise</span>
         </div>
-        <div class="ecosystem-sub">MSME360 Platform | Document AI, Vendor Intelligence &amp; ERP Integration</div>
+        <div class="ecosystem-sub">MSME360 Document AI Platform</div>
       </div>
     </div>
 
     <!-- Navigation Tabs -->
     <nav class="header-nav">
       <button class="nav-tab-btn active" data-tab="upload-tab" id="nav-tab-upload">Ingestion</button>
-      <button class="nav-tab-btn" data-tab="review-tab" id="nav-tab-review">Review Workspace</button>
-      <button class="nav-tab-btn" data-tab="history-tab" id="nav-tab-history">Document History</button>
+      <button class="nav-tab-btn" data-tab="review-tab" id="nav-tab-review">Review</button>
+      <button class="nav-tab-btn" data-tab="history-tab" id="nav-tab-history">History</button>
       <button class="nav-tab-btn" data-tab="vendors-tab" id="nav-tab-vendors" style="display: none;">Vendors</button>
       <button class="nav-tab-btn" data-tab="analytics-tab" id="nav-tab-analytics" style="display: none;">Analytics</button>
       <button class="nav-tab-btn" data-tab="integrations-tab" id="nav-tab-integrations" style="display: none;">Integrations</button>
-      <button class="nav-tab-btn" data-tab="admin-tab" id="nav-tab-admin" style="display: none;">Admin &amp; Security</button>
+      <button class="nav-tab-btn" data-tab="admin-tab" id="nav-tab-admin" style="display: none;">Admin</button>
     </nav>
 
     <!-- Header Right: Health + Metrics + User Profile -->
-    <div style="display: flex; align-items: center; gap: 0.85rem;">
+    <div class="header-right-group">
       <div class="health-pill" id="header-health-pill" title="Live Service Health">
         <span class="health-dot"></span>
         <span id="header-health-text">Healthy</span>
@@ -265,7 +265,7 @@
                 <div class="form-grid">
                   <div class="form-group">
                     <label class="form-label" for="field-subtotal">Subtotal</label>
-                    <input type="number" step="0.01" class="form-input" id="field-subtotal" placeholder="0.00" oninput="recalcTotals()">
+                    <input type="number" step="0.01" class="form-input" id="field-subtotal" placeholder="0.00" oninput="markSubtotalEdited(); recalcTotals()">
                   </div>
 
                   <div class="form-group">

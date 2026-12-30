@@ -18,21 +18,20 @@ def preprocess_image(image_path: Path) -> Image.Image:
     """
     Enhance contrast and convert to grayscale for optimal Tesseract OCR quality.
     """
-    img = Image.open(image_path)
-    # Convert RGBA / P to RGB
-    if img.mode in ("RGBA", "P"):
-        img = img.convert("RGB")
-    
-    # Grayscale conversion
-    gray = img.convert("L")
-    
-    # Mild contrast enhancement
-    enhancer = ImageEnhance.Contrast(gray)
-    enhanced = enhancer.enhance(1.8)
-    
-    # Mild sharpness enhancement
-    sharp = ImageEnhance.Sharpness(enhanced).enhance(1.5)
-    return sharp
+    with Image.open(image_path) as img:
+        # Convert RGBA / P to RGB
+        if img.mode in ("RGBA", "P"):
+            img = img.convert("RGB")
+
+        # Grayscale conversion
+        gray = img.convert("L")
+
+        # Mild contrast enhancement
+        enhanced = ImageEnhance.Contrast(gray).enhance(1.8)
+
+        # Mild sharpness enhancement
+        sharp = ImageEnhance.Sharpness(enhanced).enhance(1.5)
+        return sharp.copy()
 
 def extract_text_from_image(image_path: Path) -> str:
     """
@@ -45,11 +44,11 @@ def extract_text_from_image(image_path: Path) -> str:
             # Fallback to default PSM
             text = pytesseract.image_to_string(processed_img)
         return text.strip()
-    except Exception as e:
+    except Exception:
         # Fallback to direct OCR if enhancement failed
         try:
-            raw_img = Image.open(image_path)
-            return pytesseract.image_to_string(raw_img).strip()
+            with Image.open(image_path) as raw_img:
+                return pytesseract.image_to_string(raw_img).strip()
         except Exception as e2:
             return f"[OCR Error: {str(e2)}]"
 
